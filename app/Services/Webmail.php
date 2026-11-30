@@ -4,6 +4,9 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Crypt;
 use Webklex\PHPIMAP\ClientManager;
+use App\Models\Option;
+use Symfony\Component\Mailer\Transport;
+use Symfony\Component\Mime\Email;
 
 class Webmail
 {
@@ -32,6 +35,38 @@ class Webmail
     {
         $encrypted = get_option('webmail_password', '');
         return $encrypted ? Crypt::decryptString($encrypted) : '';
+    }
+
+    public function sentFolder($client)
+    {
+        $configured = $this->settings()['sent_folder'];
+        $folders = $client->getFolders(false);
+        $folder = $folders->first(fn ($folder) => $folder->path === $configured && !$folder->no_select);
+        if (!$folder) {
+            // SPECIAL-USE flags also identify localized Sent folder names.
+            $listed = $client->getConnection()->folders('', '*')->validatedData();
+            $sentPath = null;
+            foreach ($listed as $path => $details) {
+                if (in_array('\\sent', array_map('strtolower', $details['flags'] ?? []), true)) {
+                    $sentPath = $path;
+                    break;
+                }
+            }
+            $folder = $folders->first(fn ($folder) => !$folder->no_select && $folder->path === $sentPath);
+            $folder ??= $folders->first(fn ($folder) => !$folder->no_select && in_array(strtolower($folder->name), ['sent', 'sent mail', 'sent messages', 'sent items'], true));
+            $folder ??= $client->createFolder($configured);
+            Option::updateOrCreate(['option_key' => 'webmail_sent_folder'], ['option_value' => $folder->path]);
+        }
+        return $folder;
+    }
+
+    public function transmit(Email $email): string
+    {
+        $s = $this->settings();
+        $dsn = sprintf('smtps://%s:%s@%s:%d', rawurlencode($s['username']), rawurlencode($this->password()), $s['smtp_host'], $s['smtp_port']);
+        $sent = Transport::fromDsn($dsn)->send($email);
+        if (!$sent) throw new \RuntimeException('SMTP did not return a sent message.');
+        return $sent->toString();
     }
 
     public function client()

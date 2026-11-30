@@ -106,4 +106,58 @@ class EmailTest extends TestCase
             ->assertOk()->assertSee('A customer question')->assertSee('sandbox=""', false)
             ->assertDontSee('<script>alert(1)</script>', false)->assertSee('Reply');
     }
+
+    public function test_sent_folder_detects_server_special_use_and_updates_setting(): void
+    {
+        $folder = (object) ['path' => 'INBOX/Envoyes', 'name' => 'Envoyes', 'no_select' => false];
+        $client = \Mockery::mock();
+        $client->shouldReceive('getFolders')->with(false)->andReturn(collect([$folder]));
+        $client->shouldReceive('getConnection->folders->validatedData')->andReturn([
+            'INBOX/Envoyes' => ['flags' => ['\\Sent']],
+        ]);
+        $this->assertSame($folder, app(Webmail::class)->sentFolder($client));
+        $this->assertSame('INBOX/Envoyes', get_option('webmail_sent_folder'));
+    }
+
+    public function test_missing_sent_folder_is_created_before_delivery(): void
+    {
+        $client = \Mockery::mock();
+        $folder = (object) ['path' => 'INBOX.Sent'];
+        $client->shouldReceive('getFolders')->with(false)->andReturn(collect());
+        $client->shouldReceive('getConnection->folders->validatedData')->andReturn([]);
+        $client->shouldReceive('createFolder')->once()->with('INBOX.Sent')->andReturn($folder);
+        $this->assertSame($folder, app(Webmail::class)->sentFolder($client));
+    }
+
+    public function test_sent_mail_saves_the_transmitted_mime_using_the_same_connection(): void
+    {
+        $this->sentCopyScenario(false);
+    }
+
+    public function test_sent_copy_failure_warns_without_sending_twice(): void
+    {
+        $this->sentCopyScenario(true);
+    }
+
+    private function sentCopyScenario(bool $fail): void
+    {
+        $raw = "Message-ID: <test@example.com>\r\nSubject: Project quote\r\n\r\nQuote text";
+        $client = \Mockery::mock();
+        $client->shouldReceive('disconnect')->once();
+        $folder = \Mockery::mock();
+        $folder->path = 'Sent';
+        $append = $folder->shouldReceive('appendMessage')->once()->with($raw, ['\\Seen']);
+        if ($fail) $append->andThrow(new \RuntimeException('Mailbox is full'));
+        else $append->andReturn([]);
+        $service = \Mockery::mock(Webmail::class)->makePartial();
+        $service->shouldReceive('client')->once()->andReturn($client);
+        $service->shouldReceive('sentFolder')->once()->with($client)->andReturn($folder);
+        $service->shouldReceive('transmit')->once()->andReturn($raw);
+        $this->app->instance(Webmail::class, $service);
+        $response = $this->actingAs($this->admin())->post('/admin/emails/send', [
+            'to' => 'recipient@example.com', 'subject' => 'Project quote', 'body' => 'Quote text', 'intent' => 'send',
+        ]);
+        if ($fail) $response->assertSessionHas('warning')->assertSessionMissing('success')->assertSessionMissing('_old_input');
+        else $response->assertRedirect('/admin/emails?folder=Sent')->assertSessionHas('success', 'Email sent and saved in Sent.');
+    }
 }

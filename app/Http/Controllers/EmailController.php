@@ -6,8 +6,7 @@ use App\Models\Option;
 use App\Services\Webmail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
-use Symfony\Component\Mailer\Transport;
-use Symfony\Component\Mailer\Mailer;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Address;
 
@@ -132,18 +131,22 @@ class EmailController extends Controller
                 $client->getFolderByPath($s['drafts_folder'])->appendMessage($email->toString(), ['\\Draft']);
                 return back()->with('success', 'Draft saved.');
             }
-            $dsn = sprintf('smtps://%s:%s@%s:%d', rawurlencode($s['username']), rawurlencode($this->mailbox->password()), $s['smtp_host'], $s['smtp_port']);
-            (new Mailer(Transport::fromDsn($dsn)))->send($email);
+            // Resolve/create the Sent mailbox before delivering anything.
+            $sentFolder = $this->mailbox->sentFolder($client);
+            $sentRaw = $this->mailbox->transmit($email);
         } catch (\Throwable $e) {
             return back()->withInput($request->except(['attachments', 'password']))->with('error', 'Message was not sent or saved. Check your email settings and connection.');
-        } finally { if ($client) $client->disconnect(); }
+        } finally {
+            // Keep this connection for APPEND after successful delivery.
+            if (!isset($sentRaw) && $client) $client->disconnect();
+        }
         try {
-            $client = $this->mailbox->client();
-            $copy = clone $email; $copy->getHeaders()->removeAll('Bcc');
-            $client->getFolderByPath($s['sent_folder'])->appendMessage($copy->toString(), ['\\Seen']);
+            // Store the actual transmitted MIME, including its Message-ID.
+            $sentFolder->appendMessage($sentRaw, ['\\Seen']);
         } catch (\Throwable $e) {
-            return back()->with('success', 'Email sent. A Sent-folder copy could not be saved; do not resend.');
+            Log::warning('Webmail Sent-folder append failed after SMTP delivery.', ['folder' => $sentFolder->path, 'exception_type' => get_class($e)]);
+            return redirect()->route('admin.emails.index')->with('warning', 'Email sent, but its Sent-folder copy could not be saved. Do not resend. Check the Sent folder permissions and mailbox storage quota.');
         } finally { if ($client) $client->disconnect(); }
-        return redirect()->route('admin.emails.index')->with('success', 'Email sent.');
+        return redirect()->route('admin.emails.index', ['folder' => $sentFolder->path])->with('success', 'Email sent and saved in Sent.');
     }
 }
