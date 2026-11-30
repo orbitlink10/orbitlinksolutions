@@ -433,6 +433,15 @@ Route::get('/{assetPath}', function (string $assetPath) {
 Route::get('/{slug}', ['as' => 'page_single', 'uses'=>'App\Http\Controllers\WelcomeController@sitemaps']);
 
 Route::get('/admin/analytics', [App\Http\Controllers\HomeController::class, 'analytics'])->name('admin.analytics');
+Route::prefix('admin/emails')->name('admin.emails.')->controller(App\Http\Controllers\EmailController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/settings', 'settings')->name('settings');
+    Route::post('/settings', 'saveSettings')->name('settings.save');
+    Route::post('/send', 'send')->middleware('throttle:20,1')->name('send');
+    Route::get('/{uid}', 'show')->whereNumber('uid')->name('show');
+    Route::post('/{uid}', 'action')->whereNumber('uid')->name('action');
+    Route::get('/{uid}/attachments/{part}', 'attachment')->whereNumber(['uid', 'part'])->name('attachment');
+});
 Route::get('/admin/speed-test', [App\Http\Controllers\HomeController::class, 'speedTest'])->name('admin.speed-test');
 Route::get('/admin/speed-test/download', [App\Http\Controllers\HomeController::class, 'speedTestDownload'])->name('admin.speed-test.download');
 Route::post('/admin/speed-test/upload', [App\Http\Controllers\HomeController::class, 'speedTestUpload'])->name('admin.speed-test.upload');

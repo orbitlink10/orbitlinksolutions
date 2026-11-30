@@ -7,6 +7,9 @@
                 <div class="row mb-2">
                     <div class="col-sm-6">
                         <h1>General Settings</h1>
+                        @if(auth()->user()->is_admin())
+                            <a class="btn btn-outline-primary mt-3" href="{{ route('admin.emails.settings') }}"><i class="fas fa-envelope mr-2"></i>Email Settings</a>
+                        @endif
                     </div>
                     <div class="col-sm-6">
                         <ol class="breadcrumb float-sm-right">

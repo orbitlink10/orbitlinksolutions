@@ -63,6 +63,12 @@
     </a>
 </li>
 <li class="nav-item">
+    <a href="{{ route('admin.emails.index') }}" class="nav-link {{ request()->is('admin/emails*') ? 'active' : '' }}">
+        <i class="nav-icon fas fa-envelope"></i>
+        <p>Emails</p>
+    </a>
+</li>
+<li class="nav-item">
     <a href="{{ route('admin.analytics') }}" class="nav-link {{ request()->is('admin/analytics*') ? 'active' : '' }}">
         <i class="nav-icon fas fa-chart-line"></i>
         <p>Analytics</p>

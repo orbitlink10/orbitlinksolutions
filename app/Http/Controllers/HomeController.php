@@ -2280,6 +2280,8 @@ private function analyticsDailyRows($startDate, $endDate)
 
 
         $inputs = Arr::except($request->input(), ['_token']);
+        // Mailbox credentials are validated and encrypted by EmailController only.
+        $inputs = array_filter($inputs, fn ($key) => !str_starts_with($key, 'webmail_'), ARRAY_FILTER_USE_KEY);
         
         foreach ($inputs as $key => $value) {
             $option = Option::firstOrCreate(['option_key' => $key]);
