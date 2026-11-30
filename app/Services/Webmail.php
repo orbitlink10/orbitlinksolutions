@@ -43,6 +43,30 @@ class Webmail
         return $encrypted ? Crypt::decryptString($encrypted) : '';
     }
 
+    public function incomingHtml($message): string
+    {
+        $html = (string) $message->getHTMLBody();
+        if (stripos($html, 'cid:') !== false) {
+            $images = [];
+            foreach ($message->getAttachments() as $attachment) {
+                $cid = trim((string) $attachment->id, '<>');
+                if ($cid === '') continue;
+                $content = (string) $attachment->content;
+                // Validate the bytes instead of trusting the sender's MIME type.
+                $info = @getimagesizefromstring($content);
+                $mime = $info['mime'] ?? '';
+                if (!in_array($mime, ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'], true)) continue;
+                $images[$cid] = 'data:'.$mime.';base64,'.base64_encode($content);
+            }
+            $html = preg_replace_callback('~cid:([^\s"\'<>\)]+)~i', function ($match) use ($images) {
+                $cid = rawurldecode(html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                return $images[$cid] ?? $match[0];
+            }, $html);
+        }
+        return '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: https: http:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">'
+            .'<style>body{font:14px/1.6 Arial;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>'.$html;
+    }
+
     public function sign(Email $email, string $body): void
     {
         $settings = $this->settings();

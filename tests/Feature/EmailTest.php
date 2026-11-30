@@ -164,6 +164,24 @@ class EmailTest extends TestCase
         $this->assertNull($email->getHtmlBody());
     }
 
+    public function test_incoming_email_resolves_embedded_images_and_allows_remote_images(): void
+    {
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=');
+        $message = \Mockery::mock();
+        $message->shouldReceive('getHTMLBody')->andReturn('<img src="cid:logo%40sender"><img src="https://sender.example/banner.png"><img src="cid:bad">');
+        $message->shouldReceive('getAttachments')->andReturn(collect([
+            (object) ['id' => '<logo@sender>', 'content' => $png],
+            (object) ['id' => 'bad', 'content' => '<script>alert(1)</script>'],
+        ]));
+        $html = app(Webmail::class)->incomingHtml($message);
+        $this->assertStringContainsString('src="data:image/png;base64,'.base64_encode($png).'"', $html);
+        $this->assertStringContainsString('src="https://sender.example/banner.png"', $html);
+        $this->assertStringContainsString("img-src data: https: http:", $html);
+        $this->assertStringContainsString("default-src 'none'", $html);
+        $this->assertStringContainsString('src="cid:bad"', $html);
+        $this->assertStringNotContainsString('data:text/html', $html);
+    }
+
     public function test_newest_received_message_is_first_even_when_imap_returns_ascending_results(): void
     {
         $makeMessage = function ($uid, $subject) {

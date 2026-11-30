@@ -9,7 +9,7 @@
         </div>
         <article class="mail-reader"><h2>{{ (string) $message->getSubject() }}</h2><strong>{{ (string) $message->getFrom() }}</strong><div class="text-muted mb-4">To: {{ (string) $message->getTo() }} · {{ (string) $message->getDate() }}</div>
             @if($message->getHTMLBody())
-            @php($safeDocument = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>body{font:14px/1.6 Arial;overflow-wrap:anywhere}</style>'.$message->getHTMLBody())
+            @php($safeDocument = app(\App\Services\Webmail::class)->incomingHtml($message))
             <iframe title="Email message" sandbox="" referrerpolicy="no-referrer" style="width:100%;height:55vh;border:0" srcdoc="{{ $safeDocument }}"></iframe>
             @else<pre>{{ $message->getTextBody() }}</pre>@endif
             <div class="my-4">@foreach($message->getAttachments()->values() as $part => $attachment)<a class="btn btn-light mr-2 mb-2" href="{{ route('admin.emails.attachment', ['uid' => $message->getUid(), 'part' => $part, 'folder' => $folder]) }}"><i class="fas fa-paperclip"></i> {{ $attachment->name }}</a>@endforeach</div>
