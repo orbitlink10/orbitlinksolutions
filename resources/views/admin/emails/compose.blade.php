@@ -16,7 +16,7 @@
         <label class="sr-only" for="mailSubject">Subject</label><input id="mailSubject" class="compose-subject" name="subject" placeholder="Subject" required maxlength="998" value="{{ old('subject', $replySubject ?? '') }}">
         <label class="sr-only" for="mailBody">Message</label><textarea id="mailBody" name="body" required>{{ old('body', $draftBody ?? '') }}</textarea>
         @if($composeAccount['signature_enabled'] === '1')
-            <details class="compose-signature"><summary>Default signature · added when sent</summary>@include('admin.emails.signature', ['settings' => $composeAccount])</details>
+            <details class="compose-signature"><summary>Branded email layout and footer</summary>@include('admin.emails.signature', ['settings' => $composeAccount, 'body' => 'Your composed message will appear here.'])</details>
         @endif
         <input id="mailFiles" type="file" name="attachments[]" multiple hidden aria-label="Attachments (up to 10 files, 10 MB each)">
         <div id="composeAttachments" class="compose-attachments" aria-live="polite"></div>

@@ -144,6 +144,15 @@ class EmailTest extends TestCase
         $this->assertStringContainsString('&lt;script&gt;', $email->getHtmlBody());
         $this->assertStringNotContainsString('<script>', $email->getHtmlBody());
         $this->assertSame(1, substr_count($email->getHtmlBody(), 'Explore our products'));
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($email->getHtmlBody());
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1, $xpath->query('//*[@id="email-message-card"]//*[@id="email-message"]')->length);
+        $footer = $xpath->query('//*[@id="email-footer"]')->item(0);
+        $this->assertStringContainsString('+254743720551', $footer->textContent);
+        $this->assertStringContainsString('https://orbitlinksolutions.co.ke', $footer->textContent);
+        $this->assertStringContainsString('Lyric House', $footer->textContent);
+        $this->assertSame(0, $xpath->query('//*[@id="email-message-card"]//*[@id="email-footer"]')->length);
     }
 
     public function test_signature_can_be_disabled(): void

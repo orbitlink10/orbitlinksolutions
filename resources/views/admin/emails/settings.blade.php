@@ -23,7 +23,7 @@
                     <div class="form-group col-md-6"><label for="{{ $key }}">{{ $label }}</label><input class="form-control" id="{{ $key }}" name="{{ $key }}" type="{{ $key === 'signature_website' ? 'url' : 'text' }}" value="{{ old($key, $settings[$key]) }}"></div>
                 @endforeach
             </div>
-            <p class="text-muted">The sender name and email follow the account settings above. Signature changes apply when a message is sent.</p>
+            <p class="text-muted">Your message appears inside the branded card. Contact details, website and address appear in the footer below it. The sender name and email follow the account settings above. Changes apply when a message is sent.</p>
             <div class="mb-4">@include('admin.emails.signature')</div>
             <button class="btn btn-primary">Save Email Settings</button>
             <a href="{{ route('admin.settings') }}" class="btn btn-light">General Settings</a>
