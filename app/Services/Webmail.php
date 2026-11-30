@@ -20,6 +20,12 @@ class Webmail
         'sent_folder' => 'INBOX.Sent',
         'drafts_folder' => 'INBOX.Drafts',
         'trash_folder' => 'INBOX.Trash',
+        'signature_enabled' => '1',
+        'signature_closing' => 'Kind regards,',
+        'signature_tagline' => 'Networking, CCTV & Fibre Solutions',
+        'signature_phone' => '+254743720551',
+        'signature_address' => 'Lyric House, Kimathi Street, Nairobi',
+        'signature_website' => 'https://orbitlinksolutions.co.ke',
     ];
 
     public function settings(): array
@@ -35,6 +41,17 @@ class Webmail
     {
         $encrypted = get_option('webmail_password', '');
         return $encrypted ? Crypt::decryptString($encrypted) : '';
+    }
+
+    public function sign(Email $email, string $body): void
+    {
+        $settings = $this->settings();
+        if ($settings['signature_enabled'] !== '1') return;
+        $text = implode("\n", array_filter([
+            $settings['signature_closing'], $settings['name'], $settings['signature_tagline'],
+            $settings['signature_phone'], $settings['username'], $settings['signature_address'], $settings['signature_website'],
+        ]));
+        $email->text($body."\n\n".$text)->html(view('admin.emails.outgoing', compact('body', 'settings'))->render());
     }
 
     public function sentFolder($client)

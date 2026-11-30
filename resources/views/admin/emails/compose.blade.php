@@ -15,6 +15,9 @@
         <div class="compose-address-row" id="composeBcc" @if(!old('bcc')) hidden @endif><label for="mailBcc">Bcc</label><input id="mailBcc" type="email" name="bcc" value="{{ old('bcc') }}"></div>
         <label class="sr-only" for="mailSubject">Subject</label><input id="mailSubject" class="compose-subject" name="subject" placeholder="Subject" required maxlength="998" value="{{ old('subject', $replySubject ?? '') }}">
         <label class="sr-only" for="mailBody">Message</label><textarea id="mailBody" name="body" required>{{ old('body', $draftBody ?? '') }}</textarea>
+        @if($composeAccount['signature_enabled'] === '1')
+            <details class="compose-signature"><summary>Default signature · added when sent</summary>@include('admin.emails.signature', ['settings' => $composeAccount])</details>
+        @endif
         <input id="mailFiles" type="file" name="attachments[]" multiple hidden aria-label="Attachments (up to 10 files, 10 MB each)">
         <div id="composeAttachments" class="compose-attachments" aria-live="polite"></div>
         <div class="mail-compose-actions"><button class="mail-send" name="intent" value="send">Send</button><button type="button" class="mail-icon" id="composeAttach" title="Attach files (up to 10 files, 10 MB each)" aria-label="Attach files"><i class="fas fa-paperclip"></i></button><button class="compose-text-button compose-save" name="intent" value="draft">Save draft</button><button type="button" class="mail-icon compose-discard" id="composeDiscard" title="Discard message" aria-label="Discard message"><i class="far fa-trash-alt"></i></button></div>

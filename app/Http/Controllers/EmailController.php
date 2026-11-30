@@ -35,6 +35,10 @@ class EmailController extends Controller
             'smtp_host' => ['required', 'regex:/^[a-zA-Z0-9.-]+$/', 'max:253'],
             'imap_port' => 'required|integer|between:1,65535', 'smtp_port' => 'required|integer|between:1,65535',
             'sent_folder' => 'required|string|max:200', 'drafts_folder' => 'required|string|max:200', 'trash_folder' => 'required|string|max:200',
+            'signature_enabled' => 'sometimes|in:0,1',
+            'signature_closing' => 'nullable|string|max:100', 'signature_tagline' => 'nullable|string|max:200',
+            'signature_phone' => 'nullable|string|max:50', 'signature_address' => 'nullable|string|max:250',
+            'signature_website' => 'nullable|url:http,https|max:500',
         ]);
         foreach ($data as $key => $value) {
             if ($key === 'password') {
@@ -58,6 +62,10 @@ class EmailController extends Controller
             $query = $client->getFolderByPath($folder)->messages()->all()->leaveUnread()->setFetchOrder('desc');
             if ($request->filled('q')) $query->text($request->input('q'));
             $messages = $query->paginate(50, $request->integer('page', 1), 'page');
+            // IMAP FETCH replies can arrive in ascending UID order even when
+            // the query selected the newest page. Restore newest-received first.
+            $messages->setCollection($messages->getCollection()
+                ->sortByDesc(fn ($message) => (int) $message->getUid())->values());
         } catch (\Throwable $e) {
             $error = $this->connectionError();
         } finally { if ($client) $client->disconnect(); }
@@ -132,6 +140,8 @@ class EmailController extends Controller
                 return back()->with('success', 'Draft saved.');
             }
             // Resolve/create the Sent mailbox before delivering anything.
+            // Draft bodies remain unsigned so editing a draft cannot duplicate the signature.
+            $this->mailbox->sign($email, $data['body']);
             $sentFolder = $this->mailbox->sentFolder($client);
             $sentRaw = $this->mailbox->transmit($email);
         } catch (\Throwable $e) {

@@ -15,6 +15,17 @@
             </div>
             <p class="text-muted">Recommended defaults: IMAP 993 and SMTP 465. POP3 995 is available on your provider; this mailbox uses IMAP to keep messages and folders synchronized. Folder paths must match those on your server.</p>
             <button class="btn btn-primary">Save Email Settings</button>
+            <hr><h4>Default email signature</h4>
+            <input type="hidden" name="signature_enabled" value="0">
+            <label class="d-block mb-3"><input type="checkbox" name="signature_enabled" value="1" @checked(old('signature_enabled', $settings['signature_enabled']) === '1')> Add this signature to outgoing emails and replies</label>
+            <div class="row">
+                @foreach(['signature_closing' => 'Sign-off', 'signature_tagline' => 'Tagline', 'signature_phone' => 'Phone', 'signature_address' => 'Address', 'signature_website' => 'Website button URL'] as $key => $label)
+                    <div class="form-group col-md-6"><label for="{{ $key }}">{{ $label }}</label><input class="form-control" id="{{ $key }}" name="{{ $key }}" type="{{ $key === 'signature_website' ? 'url' : 'text' }}" value="{{ old($key, $settings[$key]) }}"></div>
+                @endforeach
+            </div>
+            <p class="text-muted">The sender name and email follow the account settings above. Signature changes apply when a message is sent.</p>
+            <div class="mb-4">@include('admin.emails.signature')</div>
+            <button class="btn btn-primary">Save Email Settings</button>
             <a href="{{ route('admin.settings') }}" class="btn btn-light">General Settings</a>
         </form>
     </div></div>

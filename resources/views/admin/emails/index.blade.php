@@ -26,7 +26,8 @@
                 <form method="POST" action="{{ route('admin.emails.action', ['uid' => $message->getUid()]) }}">@csrf<input type="hidden" name="folder" value="{{ $folder }}"><button class="mail-star {{ $message->hasFlag('Flagged') ? 'starred' : '' }}" name="action" value="{{ $message->hasFlag('Flagged') ? 'unstar' : 'star' }}" aria-label="{{ $message->hasFlag('Flagged') ? 'Unstar message' : 'Star message' }}">{{ $message->hasFlag('Flagged') ? '★' : '☆' }}</button></form>
                 <a href="{{ $messageUrl }}">{{ (string) ($folder === $settings['sent_folder'] ? $message->getTo() : $message->getFrom()) }}</a>
                 <a class="mail-subject" href="{{ $messageUrl }}">{{ (string) $message->getSubject() ?: '(no subject)' }} @if($message->getAttachments()->count())<i class="fas fa-paperclip ml-2"></i>@endif</a>
-                <a class="mail-date" href="{{ $messageUrl }}">{{ $message->getDate()->first()?->format('M j') }}</a>
+                @php($messageDate = $message->getDate()->first()?->copy()->timezone('Africa/Nairobi'))
+                <a class="mail-date" href="{{ $messageUrl }}" title="{{ $messageDate?->format('M j, Y H:i T') }}">{{ $messageDate?->format($messageDate->isToday() ? 'H:i' : 'M j') }}</a>
             </div>
             @empty
             <div class="mail-empty"><i class="far fa-envelope fa-3x mb-3"></i><h5>{{ $error ? 'Connect your mailbox' : 'No messages found' }}</h5><p>{{ $error ? 'Your emails will appear here once the account is connected.' : 'Try another folder or search.' }}</p></div>

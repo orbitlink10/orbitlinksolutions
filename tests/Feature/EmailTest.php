@@ -134,6 +134,58 @@ class EmailTest extends TestCase
         $this->sentCopyScenario(false);
     }
 
+    public function test_default_signature_has_html_and_plain_text_versions_and_escapes_body(): void
+    {
+        $email = (new \Symfony\Component\Mime\Email)->text('Hello');
+        app(Webmail::class)->sign($email, '<script>alert(1)</script>');
+        $this->assertStringContainsString('Networking, CCTV & Fibre Solutions', $email->getTextBody());
+        $this->assertStringContainsString('+254743720551', $email->getTextBody());
+        $this->assertStringContainsString('Explore our products', $email->getHtmlBody());
+        $this->assertStringContainsString('&lt;script&gt;', $email->getHtmlBody());
+        $this->assertStringNotContainsString('<script>', $email->getHtmlBody());
+        $this->assertSame(1, substr_count($email->getHtmlBody(), 'Explore our products'));
+    }
+
+    public function test_signature_can_be_disabled(): void
+    {
+        Option::create(['option_key' => 'webmail_signature_enabled', 'option_value' => '0']);
+        $email = (new \Symfony\Component\Mime\Email)->text('Hello');
+        app(Webmail::class)->sign($email, 'Hello');
+        $this->assertSame('Hello', $email->getTextBody());
+        $this->assertNull($email->getHtmlBody());
+    }
+
+    public function test_newest_received_message_is_first_even_when_imap_returns_ascending_results(): void
+    {
+        $makeMessage = function ($uid, $subject) {
+            $message = \Mockery::mock();
+            $message->shouldReceive('getUid')->andReturn($uid);
+            $message->shouldReceive('getSubject')->andReturn($subject);
+            $message->shouldReceive('hasFlag')->andReturn(false);
+            $message->shouldReceive('getFrom')->andReturn('Customer');
+            $message->shouldReceive('getAttachments')->andReturn(collect());
+            $message->shouldReceive('getDate')->andReturn(collect([\Carbon\Carbon::parse('2026-11-30 12:00:00', 'Africa/Nairobi')]));
+            return $message;
+        };
+        $older = $makeMessage(1, 'Older received email');
+        $newer = $makeMessage(2, 'Newer received email');
+        $paginator = new \Illuminate\Pagination\LengthAwarePaginator(collect([$older, $newer]), 52, 50, 2);
+        $query = \Mockery::mock();
+        $query->shouldReceive('all', 'leaveUnread')->andReturnSelf();
+        $query->shouldReceive('setFetchOrder')->once()->with('desc')->andReturnSelf();
+        $query->shouldReceive('paginate')->once()->with(50, 2, 'page')->andReturn($paginator);
+        $client = \Mockery::mock();
+        $client->shouldReceive('getFolders')->with(false)->andReturn(collect());
+        $client->shouldReceive('getFolderByPath->messages')->andReturn($query);
+        $client->shouldReceive('disconnect')->once();
+        $service = \Mockery::mock(Webmail::class)->makePartial();
+        $service->shouldReceive('client')->once()->andReturn($client);
+        $this->app->instance(Webmail::class, $service);
+        $this->actingAs($this->admin())->get('/admin/emails?page=2')->assertOk()
+            ->assertSeeInOrder(['Newer received email', 'Older received email'])
+            ->assertViewHas('messages', fn ($messages) => $messages->currentPage() === 2 && $messages->total() === 52);
+    }
+
     public function test_sent_copy_failure_warns_without_sending_twice(): void
     {
         $this->sentCopyScenario(true);
